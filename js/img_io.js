@@ -107,3 +107,119 @@ function saveBMP(depth) {
 	link.click();
 	URL.revokeObjectURL(data_url);
 }
+
+/* Loads a 16-bit bitmap image file into the palette editor and sprite grid
+Parameters:
+- depth (integer): either 16 or 24 denoting color depth
+- file (File) [optional]
+Globals Used:
+- dim
+- pixel_grid
+Side-Effects:
+- Updates `pixel_grid` values
+- Updates palette color button attributes and styles
+- Calls `updateSpriteGrid` function
+Return: (undefined) */
+async function loadBMP(depth, file) {
+	if (depth == 15) {
+		depth = 16;
+	}
+	if (depth != 16 && depth != 24) {
+		console.error("Color depth should be either 16 or 24 for saving BMP file");
+		return;
+	}
+
+	if (file === undefined) {
+		if (depth == 16) file = load_bmp_16.files[0];
+		if (depth == 24) file = load_bmp_24.files[0];
+	}
+
+	e = file;
+	let bytes = await file.bytes();
+
+	/* Read byte data from bytes array
+	Parameters:
+	- i (integer): the index in the array to start read at
+	- s (integer): the number of bytes to read
+	Return: (integer)
+	  The value read */
+	function read(i, s) {
+		let val = 0;
+
+		for (let offset = 0; offset < s; offset++) {
+			val |= bytes[i + offset] << (offset * 8);
+		}
+
+		return val;
+	}
+
+	if (read(0, 2) != 0x4d42) {
+		alert("Failed to read file; please make sure the file is a BMP file.");
+
+		return;
+	}
+
+	if (read(0x1C, 2) != depth) {
+		alert("BMP image is not " + depth.toString() + "bpp, it is " + read(0x1C, 2).toString() + "bpp.");
+
+		return;
+	}
+
+	if (read(0x1E, 4) != 0) {
+		alert("This tool does not support compressed BMP images, please use an uncompressed BMP image file.");
+
+		return;
+	}
+
+	let bmp_width = read(0x12, 4);
+	let bmp_height = read(0x16, 4);
+	// TODO: make sure width and height are acceptable, or don't, because it might be nice to be able to be able to place whatever other bmp into the sprite editor, but then use width and height accordingly
+	// TODO: use image width and height for sprite width and height?
+
+	let img_end = read(0x2, 4);
+	let img_start = read(0xA, 4);
+
+	let palette_order = new Map();
+	let track_palette_size = 0; // TODO: support reading palette data/order from file (if there)
+	let track_pixel = [parseInt(dim[1]) - 1, 0];
+
+	let byte_depth = depth / 8;
+	for (let img_offset = 0; img_offset < img_end - img_start; img_offset += byte_depth) {
+		let color;
+		let rgb_24;
+		let rgb_15;
+		if (depth == 16) {
+			color = (bytes[img_start + img_offset + 1] << 8) | (bytes[img_start + img_offset]);
+			color = ((color & 0b0000000000011111) << 10) | (color & 0b0000001111100000) | ((color & 0b0111110000000000) >> 10);
+
+			rgb_15 = color.toString(16);
+			rgb_24 = col15bToCol24b(color).toString(16);
+		} else if (depth == 24) {
+			color = read(img_start + img_offset, byte_depth);
+
+			rgb_24 = color.toString(16);
+			rgb_15 = col24bToCol15b(color).toString(16);
+
+		}
+
+		if (palette_order.get(rgb_15) === undefined) {
+			let hex_index = "0x" + track_palette_size;
+			let col_button = document.getElementById("col_" + hex_index);
+
+			palette_order.set(rgb_15, hex_index);
+			updatePaletteButtonColor(col_button, parseInt(rgb_15, 16));
+
+			track_palette_size++;
+		}
+
+		pixel_grid[track_pixel[0]][track_pixel[1]] = palette_order.get(rgb_15);
+
+		track_pixel[1]++;
+		if (track_pixel[1] >= bmp_width || track_pixel[1] >= pixel_grid[0].length) {
+			track_pixel[1] = 0;
+			track_pixel[0]--;
+		}
+	}
+
+	updateSpriteGrid();
+}

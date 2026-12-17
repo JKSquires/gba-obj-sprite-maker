@@ -31,7 +31,7 @@
 	</select>
 </p>
 
-<table>
+<table class="box">
 	<tr>
 		<td><button onclick="saveData(1, pal_name.value + '.asm')" id="save_pal">Save Palette Data</button></td>
 		<td><button onclick="saveData(2, sprite_name.value + '.asm')" id="save_sprite">Save Sprite Data</button></td>
@@ -43,10 +43,17 @@
 		<td><p>Load Palette and Sprite Data:<br><input type="file" onchange="loadPalSpriteData()" id="load_pal_sprite"></p></td>
 	</tr>
 </table>
-<br><br>
-<button onclick="saveBMP(16)" id="save_bmp_16">Export 16bpp BMP</button>
-<button onclick="saveBMP(24)" id="save_bmp_24">Export 24bpp BMP</button>
 <br>
+<table class="box">
+	<tr>
+		<td><button onclick="saveBMP(16)" id="save_bmp_16">Export 16bpp BMP</button></td>
+		<td><button onclick="saveBMP(24)" id="save_bmp_24">Export 24bpp BMP</button></td>
+	</tr>
+	<tr>
+		<td><p>Load 16bpp BMP:<br><input type="file" onchange="loadBMP(16)" id="load_bmp_16"></p></td>
+		<td><p>Load 24bpp BMP:<br><input type="file" onchange="loadBMP(24)" id="load_bmp_24"></p></td>
+	</tr>
+</table>
 
 <hr>
 

@@ -82,10 +82,8 @@ function loadPaletteButtons() {
 		col_button.className = "pal_col_btn";
 		col_button.id = "col_" + hex_index;
 		col_button.innerText = hex_index;
-		col_button.style.backgroundColor = "#000";
-		
-		col_button.dataset.color15b = "0000";
-		col_button.dataset.color24b = "000000";
+
+		updatePaletteButtonColor(col_button, 0);
 		
 		col_button.onclick = () => colorButtonFunc(hex_index, false);
 		col_button.oncontextmenu = () => colorButtonFunc(hex_index, true);
@@ -96,6 +94,23 @@ function loadPaletteButtons() {
 	}
 	
 	updatePaletteColorSelection("0x0");
+}
+
+/* Update the color in a palette button.
+Parameters:
+- col_button (HTMLButtonElement): the button in the palette for the color
+- rgb_15 (integer): the 15 bpp color
+Side-Effects:
+- Modifies properties of palette buttons
+Return: (undefined) */
+function updatePaletteButtonColor(col_button, rgb_15) {
+	let rgb_24_s = col15bToCol24b(rgb_15).toString(16).padStart(6, '0');
+	let rgb_15_s = rgb_15.toString(16).padStart(4, '0');
+
+	col_button.style.backgroundColor = "#" + rgb_24_s;
+
+	col_button.dataset.color15b = rgb_15_s;
+	col_button.dataset.color24b = rgb_24_s;
 }
 
 /* Update the number of colors in the palette.
