@@ -181,29 +181,41 @@ async function loadBMP(depth, file) {
 
 	if (read(0, 2) != 0x4d42) {
 		alert("Failed to read file; please make sure the file is a BMP file.");
-
 		return;
 	}
 
 	if (read(0x1C, 2) != depth) {
 		alert("BMP image is not " + depth.toString() + "bpp, it is " + read(0x1C, 2).toString() + "bpp.");
-
 		return;
 	}
 
 	if (read(0x1E, 4) != 0) {
 		alert("This tool does not support compressed BMP images, please use an uncompressed BMP image file.");
-
 		return;
 	}
 
+	let byte_depth = depth / 8;
+
 	let bmp_width = read(0x12, 4);
 	let bmp_height = read(0x16, 4);
-	// TODO: make sure width and height are acceptable, or don't, because it might be nice to be able to be able to place whatever other bmp into the sprite editor, but then use width and height accordingly
-	// TODO: use image width and height for sprite width and height?
+	if (bmp_width != parseInt(dim[0]) || bmp_height != parseInt(dim[1])) {
+		if (!confirm("BMP width and height (" + bmp_width.toString() + "x" + bmp_height.toString() + ") does not match sprite editor dimentions (" + dim[0] + "x" + dim[1] + ").\nWill attempt to load into sprite editor.")) {
+			return;
+		}
+
+		bmp_width = Math.min(bmp_width, parseInt(dim[0]))
+		bmp_height = Math.min(bmp_height, parseInt(dim[1]))
+	}
+
+	let load_bytes = bmp_width * bmp_height * byte_depth;
 
 	let img_end = read(0x2, 4);
 	let img_start = read(0xA, 4);
+
+	if (img_end - img_start < load_bytes) {
+		alert("BMP image data appears to be missing data.");
+		return;
+	}
 
 	let palette_order = new Map();
 
@@ -230,8 +242,7 @@ async function loadBMP(depth, file) {
 
 	let track_pixel = [parseInt(dim[1]) - 1, 0];
 
-	let byte_depth = depth / 8;
-	for (let img_offset = 0; img_offset < img_end - img_start; img_offset += byte_depth) {
+	for (let img_offset = 0; img_offset < load_bytes; img_offset += byte_depth) {
 		let color;
 		let rgb_24;
 		let rgb_15;
