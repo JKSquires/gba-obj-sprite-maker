@@ -1,14 +1,17 @@
 /* Builds and downloads a 16-bit bitmap image file
 Parameters:
 - depth (integer): either 16 or 24 denoting color depth
+- export_palette (boolean) [optional]: whether or not to export the palette order with the BMP
 Globals Used:
+- export_bmp_pal_checkbox
+- palette_div
 - dim
 - pixel_grid
 - sprite_name
 Side-Effects:
 - Downloads a file
 Return: (undefined) */
-function saveBMP(depth) {
+function saveBMP(depth, export_palette) {
 	if (depth == 15) {
 		depth = 16;
 	}
@@ -16,7 +19,23 @@ function saveBMP(depth) {
 		console.error("Color depth should be either 16 or 24 for saving BMP file");
 		return;
 	}
-	const file_size = 54 + dim[0] * dim[1] * (depth == 16 ? 2 : 3);
+
+	if (export_palette === undefined) {
+		export_palette = export_bmp_pal_checkbox.checked;
+	}
+
+	let palette = [];
+	if (export_palette) {
+		for (let pal_i = 0; pal_i < palette_div.children.length; pal_i++) {
+			if (depth == 16) {
+				palette[pal_i] = col15bToCol24b(parseInt(palette_div.children[pal_i].dataset.color15b, 16));
+			} else if (depth == 24) {
+				palette[pal_i] = parseInt(palette_div.children[pal_i].dataset.color24b, 16);
+			}
+		}
+	}
+
+	const file_size = 54 + dim[0] * dim[1] * (depth == 16 ? 2 : 3) + palette.length * 4;
 
 	let bmp_data = new Uint8Array(file_size);
 
@@ -64,7 +83,9 @@ function saveBMP(depth) {
 	// header
 	writeH(0, 0x4D42); // signature
 	writeW(2, file_size); // file size
-	bmp_data[10] = 0x36; // color data offset
+
+	let color_data_i = 0x36 + palette.length * 4;
+	writeW(10, color_data_i); // color data offset
 
 	// info header
 	bmp_data[14] = 0x28; // info header size
@@ -73,8 +94,13 @@ function saveBMP(depth) {
 	bmp_data[26] = 1; // number of planes
 	bmp_data[28] = depth; // bits per pixel
 
+	writeW(0x2E, palette.length);
+
+	for (let pal_i = 0; pal_i < palette.length; pal_i++) {
+		writeW(0x36 + pal_i * 4, palette[pal_i]);
+	}
+
 	// color data (normally, you'd have to ensure the bytes of each row is a multiple of 4, but all the sprite widths are multiples of 4, so this is ignored in this code)
-	let color_data_i = 0x36;
 	if (depth == 16) {
 		for (let y = img_dim[1] - 1; y >= 0; y--) {
 			for (let x = 0; x < img_dim[0]; x++) {
@@ -111,14 +137,14 @@ function saveBMP(depth) {
 /* Loads a 16-bit bitmap image file into the palette editor and sprite grid
 Parameters:
 - depth (integer): either 16 or 24 denoting color depth
-- file (File) [optional]
+- file (File) [optional]: the File to load the BMP from
 Globals Used:
 - dim
 - pixel_grid
 Side-Effects:
 - Updates `pixel_grid` values
 - Updates palette color button attributes and styles
-- Calls `updateSpriteGrid` function
+- Calls `updatePaletteColorSelection` and `updateSpriteGrid` functions
 Return: (undefined) */
 async function loadBMP(depth, file) {
 	if (depth == 15) {
@@ -180,7 +206,28 @@ async function loadBMP(depth, file) {
 	let img_start = read(0xA, 4);
 
 	let palette_order = new Map();
-	let track_palette_size = 0; // TODO: support reading palette data/order from file (if there)
+
+	let file_palette_size = read(0x2E, 4);
+
+	let track_palette_size;
+	if (file_palette_size == 0) {
+		track_palette_size = 0;
+	} else {
+		track_palette_size = file_palette_size;
+
+		for (let pal_i = 0; pal_i < file_palette_size; pal_i++) {
+			let col_24 = read(0x36 + pal_i * 4, 4);
+			let rgb_15 = col24bToCol15b(col_24).toString(16);
+			let rgb_24 = col_24.toString(16);
+
+			let hex_index = "0x" + pal_i.toString(16).toUpperCase();
+			let col_button = document.getElementById("col_" + hex_index);
+
+			palette_order.set(rgb_15, hex_index);
+			updatePaletteButtonColor(col_button, parseInt(rgb_15, 16));
+		}
+	}
+
 	let track_pixel = [parseInt(dim[1]) - 1, 0];
 
 	let byte_depth = depth / 8;
@@ -203,7 +250,7 @@ async function loadBMP(depth, file) {
 		}
 
 		if (palette_order.get(rgb_15) === undefined) {
-			let hex_index = "0x" + track_palette_size;
+			let hex_index = "0x" + track_palette_size.toString(16).toUpperCase();
 			let col_button = document.getElementById("col_" + hex_index);
 
 			palette_order.set(rgb_15, hex_index);
@@ -221,5 +268,6 @@ async function loadBMP(depth, file) {
 		}
 	}
 
+	updatePaletteColorSelection("0x0");
 	updateSpriteGrid();
 }

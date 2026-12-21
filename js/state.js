@@ -2,6 +2,7 @@ const bin_prefix = document.getElementById("bin_prefix");
 const bin_sel_area = document.getElementById("bin_sel_area");
 const color_conv_box = document.getElementById("color_conv_box");
 const edit_palette_checkbox = document.getElementById("edit_palette_checkbox");
+const export_bmp_pal_checkbox = document.getElementById("export_bmp_pal_checkbox");
 const grid_scale = document.getElementById("grid_scale");
 const halfword_dir = document.getElementById("halfword_dir");
 const hex_prefix = document.getElementById("hex_prefix");

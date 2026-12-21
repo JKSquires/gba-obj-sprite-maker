@@ -111,6 +111,8 @@ function updatePaletteButtonColor(col_button, rgb_15) {
 
 	col_button.dataset.color15b = rgb_15_s;
 	col_button.dataset.color24b = rgb_24_s;
+
+	updateColorButtonTextColor(col_button);
 }
 
 /* Update the number of colors in the palette.
